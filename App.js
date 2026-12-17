@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import * as SQLite from 'expo-sqlite';
+
 import {
   SafeAreaView,
   View,
@@ -193,3 +195,48 @@ const styles = StyleSheet.create({
   cardSub: { color: '#38bdf8', fontSize: 13, marginTop: 4 },
   vazio: { color: '#94a3b8', textAlign: 'center', marginTop: 30 },
 });
+
+let dbInstance = null;
+
+export async function getDatabase() {
+  if (!dbInstance) {
+    dbInstance = await SQLite.openDatabaseAsync('uc10_app.db');
+    await dbInstance.execAsync(`
+      CREATE TABLE IF NOT EXISTS itens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titulo TEXT NOT NULL,
+        categoria TEXT NOT NULL,
+        concluido INTEGER DEFAULT 0,
+        criado_em TEXT DEFAULT (datetime('now'))
+      );
+    `);
+  }
+  return dbInstance;
+}
+
+export async function listarItens() {
+  const db = await getDatabase();
+  return await db.getAllAsync('SELECT * FROM itens ORDER BY id DESC;');
+}
+
+export async function inserirItem(titulo, categoria) {
+  const db = await getDatabase();
+  return await db.runAsync(
+    'INSERT INTO itens (titulo, categoria) VALUES (?, ?);',
+    [titulo, categoria]
+  );
+}
+
+export async function alternarConcluido(id, statusAtual) {
+  const db = await getDatabase();
+  const novoStatus = statusAtual ? 0 : 1;
+  return await db.runAsync(
+    'UPDATE itens SET concluido = ? WHERE id = ?;',
+    [novoStatus, id]
+  );
+}
+
+export async function removerItem(id) {
+  const db = await getDatabase();
+  return await db.runAsync('DELETE FROM itens WHERE id = ?;', [id]);
+}
