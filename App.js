@@ -1,116 +1,195 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   SafeAreaView,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
   View,
   Text,
   TextInput,
+  FlatList,
   TouchableOpacity,
   StyleSheet,
   Alert,
-  useWindowDimensions,
 } from 'react-native';
 
-export default function App() {
-  const [nome, setNome] = useState('');
-  const [email, setEmail] = useState('');
-  const { width } = useWindowDimensions();
+const DADOS_INICIAIS = [
+  { id: '1', titulo: 'Revisar API de Login', categoria: 'Back-End' },
+  { id: '2', titulo: 'Criar Tela de Produtos', categoria: 'Mobile' },
+  { id: '3', titulo: 'Modelar Banco SQLite', categoria: 'Banco' },
+];
 
-  const handleEntrar = () => {
-    if (!nome.trim() || !email.trim()) {
-      Alert.alert('Atenção', 'Preencha nome e e-mail para continuar.');
+export default function App() {
+  const [itens, setItens] = useState(DADOS_INICIAIS);
+  const [busca, setBusca] = useState('');
+  const [ordemAsc, setOrdemAsc] = useState(true);
+  const [tela, setTela] = useState('lista'); // 'lista' | 'cadastro'
+  const [novoTitulo, setNovoTitulo] = useState('');
+  const [novaCategoria, setNovaCategoria] = useState('');
+
+  const termo = busca.trim().toLowerCase();
+
+  const itensVisiveis = [...itens]
+    .filter(
+      (item) =>
+        item.titulo.toLowerCase().includes(termo) ||
+        item.categoria.toLowerCase().includes(termo)
+    )
+    .sort((a, b) =>
+      ordemAsc
+        ? a.titulo.localeCompare(b.titulo)
+        : b.titulo.localeCompare(a.titulo)
+    );
+
+  const adicionarItem = () => {
+    if (!novoTitulo.trim() || !novaCategoria.trim()) {
+      Alert.alert('Atenção', 'Preencha título e categoria.');
       return;
     }
-    Alert.alert('Bem-vindo(a)!', `Olá, ${nome}! Acesso mobile liberado.`);
+    const novo = {
+      id: String(Date.now()),
+      titulo: novoTitulo.trim(),
+      categoria: novaCategoria.trim(),
+    };
+    setItens((prev) => [novo, ...prev]);
+    setNovoTitulo('');
+    setNovaCategoria('');
+    setTela('lista');
   };
 
+  if (tela === 'cadastro') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.content}>
+          <Text style={styles.titulo}>Novo Item</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Título da tarefa/item"
+            placeholderTextColor="#64748b"
+            value={novoTitulo}
+            onChangeText={setNovoTitulo}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Categoria (ex.: Mobile)"
+            placeholderTextColor="#64748b"
+            value={novaCategoria}
+            onChangeText={setNovaCategoria}
+          />
+          <TouchableOpacity style={styles.btnPrimario} onPress={adicionarItem}>
+            <Text style={styles.btnTexto}>Salvar Item</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.btnSecundario}
+            onPress={() => setTela('lista')}
+          >
+            <Text style={styles.btnTexto}>Voltar</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <View style={[styles.card, { maxWidth: width > 500 ? 420 : '100%' }]}>
-            <Text style={styles.badge}>UC10 · MOBILE</Text>
-            <Text style={styles.titulo}>SenacCheck · Tarefas de Campo</Text>
-            <Text style={styles.subtitulo}>
-              Construído com React Native + Expo
-            </Text>
+    <SafeAreaView style={styles.container}>
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <Text style={styles.titulo}>Lista Dinâmica</Text>
+          <TouchableOpacity
+            style={styles.btnNovo}
+            onPress={() => setTela('cadastro')}
+          >
+            <Text style={styles.btnTexto}>+ Novo</Text>
+          </TouchableOpacity>
+        </View>
 
-            <Text style={styles.label}>Nome completo</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Ex.: Ana Silva"
-              placeholderTextColor="#64748b"
-              value={nome}
-              onChangeText={setNome}
-            />
+        <View style={styles.row}>
+          <TextInput
+            style={[styles.input, { flex: 1, marginBottom: 0 }]}
+            placeholder="Buscar..."
+            placeholderTextColor="#64748b"
+            value={busca}
+            onChangeText={setBusca}
+          />
+          <TouchableOpacity
+            style={styles.btnOrdenar}
+            onPress={() => setOrdemAsc(!ordemAsc)}
+          >
+            <Text style={styles.btnTexto}>{ordemAsc ? 'A-Z' : 'Z-A'}</Text>
+          </TouchableOpacity>
+        </View>
 
-            <Text style={styles.label}>E-mail</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="ana@senac.br"
-              placeholderTextColor="#64748b"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              value={email}
-              onChangeText={setEmail}
-            />
-
-            <TouchableOpacity style={styles.botao} onPress={handleEntrar}>
-              <Text style={styles.botaoTexto}>Acessar Sistema</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        <FlatList
+          data={itensVisiveis}
+          keyExtractor={(item) => item.id}
+          style={{ marginTop: 14 }}
+          renderItem={({ item }) => (
+            <View style={styles.card}>
+              <Text style={styles.cardTitulo}>{item.titulo}</Text>
+              <Text style={styles.cardSub}>{item.categoria}</Text>
+            </View>
+          )}
+          ListEmptyComponent={
+            <Text style={styles.vazio}>Nenhum item encontrado para "{busca}".</Text>
+          }
+        />
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#0f172a' },
-  flex: { flex: 1 },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
+  container: { flex: 1, backgroundColor: '#0f172a' },
+  content: { flex: 1, padding: 20 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
+    marginBottom: 14,
   },
-  card: {
-    width: '100%',
-    backgroundColor: '#ff0000ef',
-    borderRadius: 16,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  badge: {
-    color: '#38bdf8',
-    fontSize: 12,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  titulo: { color: '#f8fafc', fontSize: 24, fontWeight: 'bold' },
-  subtitulo: { color: '#94a3b8', fontSize: 14, marginBottom: 20, marginTop: 4 },
-  label: { color: '#cbd5e1', fontSize: 14, marginBottom: 6, marginTop: 10 },
+  row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  titulo: { color: '#f8fafc', fontSize: 22, fontWeight: 'bold' },
   input: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#1e293b',
     color: '#f8fafc',
-    borderWidth: 1,
-    borderColor: '#334155',
     borderRadius: 10,
     padding: 12,
-    fontSize: 16,
+    borderWidth: 1,
+    borderColor: '#334155',
+    marginBottom: 12,
   },
-  botao: {
+  btnNovo: {
     backgroundColor: '#0284c7',
-    borderRadius: 10,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
-  botaoTexto: { color: '#ffffff', fontSize: 16, fontWeight: 'bold' },
+  btnOrdenar: {
+    backgroundColor: '#7c3aed',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  btnPrimario: {
+    backgroundColor: '#16a34a',
+    padding: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  btnSecundario: {
+    backgroundColor: '#334155',
+    padding: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  btnTexto: { color: '#fff', fontWeight: 'bold' },
+  card: {
+    backgroundColor: '#1e293b',
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  cardTitulo: { color: '#f8fafc', fontSize: 16, fontWeight: 'bold' },
+  cardSub: { color: '#38bdf8', fontSize: 13, marginTop: 4 },
+  vazio: { color: '#94a3b8', textAlign: 'center', marginTop: 30 },
 });
